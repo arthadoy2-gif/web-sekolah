@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Chart (Realisasi) - Buku Tatib</title>
+<style>
+  :root {
+    --blue-900: #1F3864;
+    --blue-700: #2E75B6;
+    --blue-500: #5B9BD5;
+    --blue-100: #F2F6FA;
+    --line: #C9DCEB;
+    --line-soft: #E3EEF6;
+    --text: #1F2937;
+    --muted: #52687C;
+    --white: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #FFFFFF;
+    overflow-x: auto;
+  }
+
+  body {
+    min-width: 2240px;
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    scrollbar-width: none;
+  }
+
+  body::-webkit-scrollbar { display: none; }
+
+  .canvas {
+    width: 2240px;
+    padding: 36px 36px 28px;
+    background: #FFFFFF;
+    overflow: hidden;
+  }
+
+  .masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
+    padding-bottom: 16px;
+    border-bottom: 2px solid var(--blue-700);
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 700;
+    color: var(--blue-900);
+    letter-spacing: -0.3px;
+  }
+
+  .masthead .subtitle {
+    margin: 7px 0 0;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  .masthead .period {
+    text-align: right;
+    flex: 0 0 auto;
+    padding-bottom: 1px;
+  }
+
+  .masthead .period .label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .masthead .period .value {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--blue-700);
+    white-space: nowrap;
+  }
+
+  .chart-wrap {
+    margin-top: 18px;
+    border: 1px solid #B4CCE0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  col.c-no { width: 48px; }
+  col.c-act { width: 330px; }
+  col.c-stage { width: 84px; }
+  col.c-dur { width: 76px; }
+  col.c-date { width: 190px; }
+  col.c-time { width: auto; }
+
+  thead th {
+    background: var(--blue-700);
+    color: var(--white);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+    vertical-align: middle;
+    padding: 0 8px;
+    height: 68px;
+    border-right: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  thead th:last-child {
+    border-right: none;
+    padding: 0;
+  }
+
+  .timeline-head {
+    height: 68px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .month-row {
+    height: 24px;
+    display: grid;
+    grid-template-columns: repeat(60, 1fr);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .month-row .month {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: #FFFFFF;
+    border-left: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .month-row .month:first-child { border-left: none; }
+
+  .day-row {
+    height: 44px;
+    display: grid;
+    grid-template-columns: repeat(60, 1fr);
+  }
+
+  .day-row .day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 600;
+    color: #FFFFFF;
+    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .day-row .day.week-start {
+    border-left: 1px solid rgba(255, 255, 255, 0.28);
+  }
+
+  .day-row .day.month-start {
+    border-left: 1px solid rgba(255, 255, 255, 0.55);
+  }
+
+  .day-row .day:first-child { border-left: none; }
+
+  tbody td {
+    height: 68px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--text);
+    vertical-align: middle;
+  }
+
+  tbody tr:nth-child(odd) td { background: #FFFFFF; }
+  tbody tr:nth-child(even) td { background: var(--blue-100); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody td:last-child { border-right: none; padding: 0; }
+
+  tbody td.c-no {
+    text-align: center;
+    color: #374151;
+    font-size: 13px;
+  }
+
+  tbody td.c-act {
+    font-size: 13px;
+    line-height: 1.32;
+  }
+
+  tbody td.c-stage,
+  tbody td.c-dur,
+  tbody td.c-date {
+    text-align: center;
+    color: #374151;
+  }
+
+  tbody td.c-date {
+    font-size: 12px;
+    line-height: 1.3;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+
+  .date-line { display: block; }
+
+  .dur-note {
+    display: block;
+    margin-top: 3px;
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--muted);
+    line-height: 1.2;
+  }
+
+  .timeline {
+    position: relative;
+    height: 68px;
+    display: grid;
+    grid-template-columns: repeat(60, 1fr);
+    align-items: center;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(100% / 60 - 1px),
+      var(--line-soft) calc(100% / 60 - 1px),
+      var(--line-soft) calc(100% / 60)
+    );
+  }
+
+  .timeline::before,
+  .timeline::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #9DB9D4;
+    z-index: 1;
+  }
+
+  .timeline::before { left: calc(100% / 60 * 7); }
+  .timeline::after { left: calc(100% / 60 * 38); }
+
+  .bar {
+    height: 36px;
+    display: flex;
+    gap: 2px;
+    align-self: center;
+    z-index: 2;
+    min-width: 0;
+  }
+
+  tbody tr:nth-child(odd) .bar { background: #FFFFFF; }
+  tbody tr:nth-child(even) .bar { background: var(--blue-100); }
+
+  .bar .seg {
+    flex: 1;
+    min-width: 0;
+    background: var(--blue-500);
+    border: 1px solid var(--blue-700);
+  }
+
+  .legend {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .legend .left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: #374151;
+  }
+
+  .legend .swatch {
+    width: 18px;
+    height: 18px;
+    background: var(--blue-500);
+    border: 1px solid var(--blue-700);
+    flex: 0 0 auto;
+  }
+
+  .legend .note {
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--muted);
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+<div class="canvas" id="canvas">
+  <header class="masthead">
+    <div>
+      <h1>Gantt Chart (Realisasi)</h1>
+      <p class="subtitle">Projek Buku Tatib (Sistem Informasi Tata Tertib) &middot; SMK Negeri 7 Batam</p>
+    </div>
+    <div class="period">
+      <span class="label">Periode realisasi</span>
+      <span class="value">24 Sep - 22 Nov 2026</span>
+    </div>
+  </header>
+
+  <div class="chart-wrap">
+    <table>
+      <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);">Gantt Chart realisasi projek Buku Tatib, 24 September sampai 22 November 2026</caption>
+      <colgroup>
+        <col class="c-no"><col class="c-act"><col class="c-stage"><col class="c-dur"><col class="c-date"><col class="c-time">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">No</th>
+          <th scope="col">Aktivitas Projek</th>
+          <th scope="col">Urutan</th>
+          <th scope="col">Durasi</th>
+          <th scope="col">Tanggal Mulai &amp; Selesai</th>
+          <th scope="col">
+            <div class="timeline-head">
+              <div class="month-row" id="monthRow"></div>
+              <div class="day-row" id="dayRow"></div>
+            </div>
+          </th>
+        </tr>
+      </thead>
+      <tbody id="chartBody"></tbody>
+    </table>
+  </div>
+
+  <div class="legend">
+    <div class="left">
+      <span class="swatch" aria-hidden="true"></span>
+      <span>Durasi Pelaksanaan Tugas (Realisasi)</span>
+    </div>
+    <div class="note">Satu kotak = 1 hari. Baris 5 menunjukkan 3 periode pengujian.</div>
+  </div>
+</div>
+
+<script>
+  const phases = [
+    {
+      no: 1,
+      title: "Analisis Kebutuhan & Perancangan Desain (UI/UX)",
+      stage: "Tahap 1",
+      duration: "5 hari",
+      dates: ["24 Sep - 28 Sep"],
+      periods: [{ start: 0, span: 5 }]
+    },
+    {
+      no: 2,
+      title: "Pembuatan Database & Struktur Backend",
+      stage: "Tahap 2",
+      duration: "4 hari",
+      dates: ["26 Sep - 29 Sep"],
+      periods: [{ start: 2, span: 4 }]
+    },
+    {
+      no: 3,
+      title: "Pengembangan Frontend (Coding Tampilan Web)",
+      stage: "Tahap 3",
+      duration: "5 hari",
+      dates: ["29 Sep - 3 Okt"],
+      periods: [{ start: 5, span: 5 }]
+    },
+    {
+      no: 4,
+      title: "Integrasi Sistem (Menghubungkan Frontend & Backend)",
+      stage: "Tahap 4",
+      duration: "2 hari",
+      dates: ["4 Okt - 5 Okt"],
+      periods: [{ start: 10, span: 2 }]
+    },
+    {
+      no: 5,
+      title: "Pengujian Sistem (Testing & Bug Fixing)",
+      stage: "Tahap 5",
+      duration: "11 hari",
+      note: "3 periode",
+      dates: ["6 Okt - 7 Okt", "23 Okt - 25 Okt", "15 Nov - 20 Nov"],
+      periods: [
+        { start: 12, span: 2 },
+        { start: 29, span: 3 },
+        { start: 52, span: 6 }
+      ]
+    },
+    {
+      no: 6,
+      title: "Evaluasi Akhir, Finishing, & Pengumpulan Projek",
+      stage: "Tahap 6",
+      duration: "2 hari",
+      dates: ["8 Okt - 9 Okt"],
+      periods: [{ start: 14, span: 2 }]
+    },
+    {
+      no: 7,
+      title: "Revisi Persona",
+      stage: "Tahap 7",
+      duration: "11 hari",
+      dates: ["15 Okt - 25 Okt"],
+      periods: [{ start: 21, span: 11 }]
+    },
+    {
+      no: 8,
+      title: "Penambahan Fitur & Penyempurnaan",
+      stage: "Tahap 8",
+      duration: "26 hari",
+      dates: ["28 Okt - 22 Nov"],
+      periods: [{ start: 34, span: 26 }]
+    }
+  ];
+
+  const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+  const startDate = new Date(2026, 8, 24);
+  const endDate = new Date(2026, 10, 22);
+  const days = [];
+  for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+    days.push(new Date(d));
+  }
+
+  const monthRow = document.getElementById("monthRow");
+  const monthGroups = [];
+  days.forEach((d, i) => {
+    const key = d.getFullYear() + "-" + d.getMonth();
+    const last = monthGroups[monthGroups.length - 1];
+    if (last && last.key === key) {
+      last.count++;
+    } else {
+      monthGroups.push({
+        key: key,
+        label: monthNames[d.getMonth()] + " " + d.getFullYear(),
+        count: 1,
+        start: i + 1
+      });
+    }
+  });
+  monthRow.innerHTML = monthGroups.map(function (g) {
+    return '<div class="month" style="grid-column: ' + g.start + ' / span ' + g.count + '">' + g.label + '</div>';
+  }).join("");
+
+  const dayRow = document.getElementById("dayRow");
+  dayRow.innerHTML = days.map(function (d, i) {
+    const classes = ["day"];
+    if (d.getDay() === 1) classes.push("week-start");
+    if (d.getDate() === 1) classes.push("month-start");
+    return '<div class="' + classes.join(" ") + '" title="' + dayNames[d.getDay()] + ', ' + d.getDate() + ' ' + monthNames[d.getMonth()] + ' ' + d.getFullYear() + '">' + d.getDate() + '</div>';
+  }).join("");
+
+  const body = document.getElementById("chartBody");
+  body.innerHTML = phases.map(function (p) {
+    const dateLines = p.dates.map(function (line) {
+      return '<span class="date-line">' + line + '</span>';
+    }).join("");
+    const durationNote = p.note ? '<span class="dur-note">' + p.note + '</span>' : "";
+    const bars = p.periods.map(function (period) {
+      const segments = Array.from({ length: period.span }, function () {
+        return '<span class="seg"></span>';
+      }).join("");
+      return '<div class="bar" style="grid-column: ' + (period.start + 1) + ' / span ' + period.span + ';" role="img" aria-label="' + p.title + ', ' + p.dates.join(", ") + ', ' + p.duration + '">' + segments + '</div>';
+    }).join("");
+    return '<tr>' +
+      '<td class="c-no">' + p.no + '</td>' +
+      '<td class="c-act">' + p.title + '</td>' +
+      '<td class="c-stage">' + p.stage + '</td>' +
+      '<td class="c-dur">' + p.duration + durationNote + '</td>' +
+      '<td class="c-date">' + dateLines + '</td>' +
+      '<td><div class="timeline">' + bars + '</div></td>' +
+    '</tr>';
+  }).join("");
+</script>
+</body>
+</html>

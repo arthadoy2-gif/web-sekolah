@@ -1,0 +1,13 @@
+# Tooling lokal (skill AI, konfigurasi editor)
+.opencode/
+.cursor/
+
+# Backup database berisi data pribadi siswa
+backup_sebelum_hapus_ganjil_20261201.sql
+
+# Berkas sistem
+Thumbs.db
+.DS_Store
+
+# Log
+*.log
